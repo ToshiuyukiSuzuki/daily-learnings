@@ -32,7 +32,7 @@
     "density": 0.38,
     "fb": 22.2,
     "durability": "中",
-    "termite": "中",
+    "termite": null,
     "price": 1,
     "workability": 3,
     "sources": [
@@ -77,7 +77,7 @@
     "density": 0.44,
     "fb": 26.7,
     "durability": "大",
-    "termite": "中",
+    "termite": null,
     "price": 2,
     "workability": 3,
     "sources": [
@@ -120,7 +120,7 @@
     "density": 0.45,
     "fb": 26.7,
     "durability": "大",
-    "termite": "強い",
+    "termite": null,
     "price": 3,
     "workability": 3,
     "sources": [
@@ -160,10 +160,10 @@
       "下地・面材",
       "床"
     ],
-    "density": 0.50,
+    "density": 0.5,
     "fb": 26.7,
     "durability": "中",
-    "termite": "中",
+    "termite": null,
     "price": 1,
     "workability": 2,
     "sources": [
@@ -206,7 +206,7 @@
     "density": 0.52,
     "fb": 28.2,
     "durability": "小",
-    "termite": "弱い",
+    "termite": null,
     "price": 2,
     "workability": 2,
     "sources": [
@@ -249,7 +249,7 @@
     "density": 0.69,
     "fb": 29.4,
     "durability": "大",
-    "termite": "中",
+    "termite": null,
     "price": 3,
     "workability": 1,
     "sources": [
@@ -289,10 +289,10 @@
       "外装",
       "造作・家具"
     ],
-    "density": 0.60,
+    "density": 0.6,
     "fb": 29.4,
     "durability": "大",
-    "termite": "弱い",
+    "termite": null,
     "price": 3,
     "workability": 1,
     "sources": [
@@ -334,7 +334,7 @@
     "density": 0.68,
     "fb": 29.4,
     "durability": "中",
-    "termite": "弱い",
+    "termite": null,
     "price": 3,
     "workability": 1,
     "sources": [
@@ -376,7 +376,7 @@
     "density": 0.55,
     "fb": 28.2,
     "durability": "中",
-    "termite": "弱い",
+    "termite": null,
     "price": 2,
     "workability": 2,
     "sources": [
@@ -419,7 +419,7 @@
     "density": 0.46,
     "fb": 25.2,
     "durability": "小",
-    "termite": "弱い",
+    "termite": null,
     "price": 1,
     "workability": 3,
     "sources": [
@@ -452,7 +452,8 @@
     "cons": [
       "特有の強い匂いと鮮やかな黄色の木肌が、室内の見える仕上げ材には好まれにくいことがある",
       "価格はホワイトウッドやベイツガなど一般的な輸入材よりは高め",
-      "辺材部分は心材ほどの耐久性がないため、土台で辺材が混ざる場合は保存処理が望ましい"
+      "辺材部分は心材ほどの耐久性がないため、土台で辺材が混ざる場合は保存処理が望ましい",
+      "建築基準法の告示（平成12年建設省告示第1452号）に樹種の記載がないため、この資料では基準強度を載せていません"
     ],
     "uses": [
       "土台",
@@ -460,9 +461,9 @@
       "造作・家具"
     ],
     "density": 0.51,
-    "fb": 26.7,
+    "fb": null,
     "durability": "大",
-    "termite": "強い",
+    "termite": null,
     "price": 2,
     "workability": 3,
     "sources": [
@@ -505,7 +506,7 @@
     "density": 0.37,
     "fb": 22.2,
     "durability": "大",
-    "termite": "弱い",
+    "termite": null,
     "price": 2,
     "workability": 3,
     "sources": [
@@ -548,7 +549,7 @@
     "density": 0.41,
     "fb": null,
     "durability": "小",
-    "termite": "弱い",
+    "termite": null,
     "price": 1,
     "workability": 3,
     "sources": [
@@ -592,7 +593,7 @@
     "density": 0.47,
     "fb": null,
     "durability": "小",
-    "termite": "弱い",
+    "termite": null,
     "price": 2,
     "workability": 2,
     "sources": [
@@ -634,7 +635,7 @@
     "density": null,
     "fb": null,
     "durability": "小",
-    "termite": "弱い",
+    "termite": null,
     "price": 1,
     "workability": 3,
     "sources": [
