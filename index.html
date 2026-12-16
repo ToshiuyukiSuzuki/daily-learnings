@@ -68,8 +68,12 @@ label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
 .star { color: var(--star); }
 .prio { display: flex; align-items: center; margin: -4px 0; }
 .prio .label { font-size: .75rem; color: var(--muted); margin-right: 4px; }
-.prio button { border: none; background: transparent; padding: 0; width: 38px; height: 40px; font-size: 1.35rem; line-height: 1; color: var(--muted); touch-action: manipulation; }
-.prio button.on { color: var(--star); }
+.track { position: relative; display: flex; height: 40px; border-radius: 8px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.track:focus-visible { outline: 2px solid var(--accent); }
+.track .row5 { display: flex; color: var(--muted); }
+.track .row5 i { width: 38px; font-style: normal; font-size: 1.35rem; line-height: 40px; text-align: center; }
+.track .fill { position: absolute; inset: 0; color: var(--star); pointer-events: none; clip-path: inset(0 calc((1 - var(--v)) * 100%) 0 0); }
+@media (prefers-reduced-motion: no-preference) { .track:not(.drag) .fill { transition: clip-path .32s cubic-bezier(.25,.8,.3,1); } }
 .trash { flex: none; border: none; background: transparent; color: var(--muted); width: 40px; height: 40px; margin: -8px -10px 0 0; padding: 10px; border-radius: 8px; touch-action: manipulation; }
 .trash:hover { color: var(--danger); }
 .trash svg { display: block; width: 20px; height: 20px; }
@@ -157,7 +161,20 @@ const todayJST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const linkify = (s) => esc(s).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/></svg>';
-const stars = (n) => `<div class="prio" role="group" aria-label="優先順位"><span class="label">優先</span>${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-act="prio" data-n="${i}" class="${i <= n ? "on" : ""}" aria-label="星${i}" aria-pressed="${i === n}">${i <= n ? "★" : "☆"}</button>`).join("")}</div>`;
+const row5 = (c, cls) => `<span class="row5 ${cls}" aria-hidden="true">${`<i>${c}</i>`.repeat(5)}</span>`;
+const stars = (n) => `<div class="prio"><span class="label">優先</span><div class="track" role="slider" tabindex="0" aria-label="優先順位" aria-valuemin="1" aria-valuemax="5" aria-valuenow="${n}" style="--v:${n / 5}">${row5("☆", "")}${row5("★", "fill")}</div></div>`;
+function paintStars(id, n) {
+const t = [...document.querySelectorAll(".entry")].find((c) => c.dataset.id === id)?.querySelector(".track"); if (!t) return;
+t.style.setProperty("--v", n / 5); t.setAttribute("aria-valuenow", n);
+}
+async function setPriority(id, n) {
+const entry = entries.find((x) => x.id === id); if (!entry) return;
+const prev = entry.priority ?? 5;
+entry.priority = n; paintStars(id, n);
+if (n === prev) return;
+const { error } = await sb.from("learnings").update({ priority: n }).eq("id", id).select("id").single();
+if (error) { if (entry.priority === n) { entry.priority = prev; paintStars(id, prev); } alert("優先順位を保存できませんでした: " + error.message); }
+}
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 const fmtDay = (d) => { const t = new Date(d + "T00:00:00"); return `${t.getMonth() + 1}月${t.getDate()}日（${WD[t.getDay()]}）`; };
 
@@ -262,13 +279,6 @@ const { error } = await sb.from("learnings").delete().eq("id", id);
 if (!error) entries = entries.filter((x) => x.id !== id);
 render();
 }
-if (act === "prio") {
-const prev = entry.priority ?? 5, n = Number(ev.target.closest("[data-n]").dataset.n);
-if (n === prev) return;
-entry.priority = n; render();
-const { error } = await sb.from("learnings").update({ priority: n }).eq("id", id).select("id").single();
-if (error) { entry.priority = prev; render(); alert("優先順位を保存できませんでした: " + error.message); }
-}
 if (act === "fav") {
 const { data, error } = await sb.from("learnings").update({ is_favorite: !entry.is_favorite }).eq("id", id).select().single();
 if (!error) Object.assign(entry, data);
@@ -276,6 +286,35 @@ render();
 }
 });
 
+let drag = null;
+const ratio = (ev) => { const r = drag.t.getBoundingClientRect(); return Math.min(1, Math.max(.2, (ev.clientX - r.left) / r.width)); };
+$("list").addEventListener("pointerdown", (ev) => {
+const t = ev.target.closest(".track"); if (!t || drag || !ev.isPrimary || ev.button !== 0) return;
+drag = { t, id: t.closest(".entry").dataset.id, pid: ev.pointerId, x: ev.clientX, moved: false };
+t.setPointerCapture(ev.pointerId);
+});
+$("list").addEventListener("pointermove", (ev) => {
+if (!drag || ev.pointerId !== drag.pid) return;
+if (!drag.moved && Math.abs(ev.clientX - drag.x) < 4) return;
+drag.moved = true; drag.t.classList.add("drag");
+drag.t.style.setProperty("--v", ratio(ev));
+});
+$("list").addEventListener("pointerup", (ev) => {
+if (!drag || ev.pointerId !== drag.pid) return;
+const n = Math.ceil(ratio(ev) * 5 - .001), { t, id } = drag; drag = null;
+t.classList.remove("drag"); void t.offsetWidth; setPriority(id, n);
+});
+$("list").addEventListener("pointercancel", (ev) => {
+if (!drag || ev.pointerId !== drag.pid) return;
+const { t, id } = drag; drag = null;
+t.classList.remove("drag"); paintStars(id, entries.find((x) => x.id === id)?.priority ?? 5);
+});
+$("list").addEventListener("keydown", (ev) => {
+const t = ev.target.closest(".track"); if (!t) return;
+const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key]; if (!d) return;
+ev.preventDefault();
+setPriority(t.closest(".entry").dataset.id, Math.min(5, Math.max(1, Number(t.getAttribute("aria-valuenow")) + d)));
+});
 function openEditor(e) {
 editingId = e?.id ?? null;
 $("editorTitle").textContent = e ? "記録を編集" : "今日の学び";
