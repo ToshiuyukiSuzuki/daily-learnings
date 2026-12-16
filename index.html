@@ -66,6 +66,13 @@ label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
 .tag { color: var(--accent); }
 .entry a { color: var(--accent); overflow-wrap: anywhere; }
 .star { color: var(--star); }
+.prio { display: flex; align-items: center; margin: -4px 0; }
+.prio .label { font-size: .75rem; color: var(--muted); margin-right: 4px; }
+.prio button { border: none; background: transparent; padding: 0; width: 38px; height: 40px; font-size: 1.35rem; line-height: 1; color: var(--muted); touch-action: manipulation; }
+.prio button.on { color: var(--star); }
+.trash { flex: none; border: none; background: transparent; color: var(--muted); width: 40px; height: 40px; margin: -8px -10px 0 0; padding: 10px; border-radius: 8px; touch-action: manipulation; }
+.trash:hover { color: var(--danger); }
+.trash svg { display: block; width: 20px; height: 20px; }
 .actions { display: flex; gap: 4px; justify-content: flex-end; }
 .confirm { color: var(--danger); font-size: .85rem; }
 .empty { text-align: center; color: var(--muted); padding: 48px 12px; }
@@ -149,6 +156,8 @@ let entries = [], editingId = null, activeCat = "すべて", favOnly = false, pe
 const todayJST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const linkify = (s) => esc(s).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/></svg>';
+const stars = (n) => `<div class="prio" role="group" aria-label="優先順位"><span class="label">優先</span>${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-act="prio" data-n="${i}" class="${i <= n ? "on" : ""}" aria-label="星${i}" aria-pressed="${i === n}">${i <= n ? "★" : "☆"}</button>`).join("")}</div>`;
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 const fmtDay = (d) => { const t = new Date(d + "T00:00:00"); return `${t.getMonth() + 1}月${t.getDate()}日（${WD[t.getDay()]}）`; };
 
@@ -219,14 +228,16 @@ ${items.map((e) => `
 <article class="entry" data-id="${e.id}">
 <div class="head">
 <h3>${e.is_favorite ? '<span class="star">★</span> ' : ""}${esc(e.title)}</h3>
+<button type="button" class="trash" data-act="del" aria-label="削除" title="削除">${TRASH}</button>
 </div>
+${stars(e.priority ?? 5)}
 ${e.content ? `<div class="body clamp" data-toggle>${linkify(e.content)}</div>` : ""}
 <div class="meta"><span class="cat">${esc(e.category)}</span>${e.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}
 ${e.source_url ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener">参考リンク</a>` : ""}</div>
 <div class="actions">
 ${pendingDelete === e.id
 ? `<span class="confirm">本当に削除しますか？</span><button class="ghost" data-act="del-yes" style="color:var(--danger)">削除する</button><button class="ghost" data-act="del-no">やめる</button>`
-: `<button class="ghost" data-act="fav">${e.is_favorite ? "★ 解除" : "☆ お気に入り"}</button><button class="ghost" data-act="edit">編集</button><button class="ghost" data-act="del">削除</button>`}
+: `<button class="ghost" data-act="fav">${e.is_favorite ? "★ 解除" : "☆ お気に入り"}</button><button class="ghost" data-act="edit">編集</button>`}
 </div>
 </article>`).join("")}
 </section>`).join("");
@@ -250,6 +261,13 @@ pendingDelete = null;
 const { error } = await sb.from("learnings").delete().eq("id", id);
 if (!error) entries = entries.filter((x) => x.id !== id);
 render();
+}
+if (act === "prio") {
+const prev = entry.priority ?? 5, n = Number(ev.target.closest("[data-n]").dataset.n);
+if (n === prev) return;
+entry.priority = n; render();
+const { error } = await sb.from("learnings").update({ priority: n }).eq("id", id).select("id").single();
+if (error) { entry.priority = prev; render(); alert("優先順位を保存できませんでした: " + error.message); }
 }
 if (act === "fav") {
 const { data, error } = await sb.from("learnings").update({ is_favorite: !entry.is_favorite }).eq("id", id).select().single();
