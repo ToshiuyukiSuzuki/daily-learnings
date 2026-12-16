@@ -88,6 +88,24 @@ dialog form { padding: 18px; display: grid; gap: 12px; }
 .auth { max-width: 380px; margin: 10vh auto 0; }
 @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: no-preference) { .entry { transition: border-color .15s; } .entry:hover { border-color: var(--accent); } }
+.date { font-variant-numeric: tabular-nums; }
+#deck { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+#deck[hidden] { display: none; }
+#deck .bar { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 560px; margin: 0 auto 8px; }
+#deck .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+#deckCard { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; touch-action: pan-y; }
+#deckCard .top2 { padding: 16px 18px 6px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#deckCard h3 { margin: 0; font: 700 1.05rem var(--display); }
+#deckCard .date { font-size: .75rem; color: var(--muted); }
+#deckCard .lines { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; display: grid; gap: 8px; align-content: start; }
+.line { text-align: left; border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; background: var(--bg); touch-action: pan-y; }
+.line b { font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
+.line span { color: var(--accent); min-height: 1.7em; }
+.line:not(.on) span { color: var(--muted); font-size: .78rem; }
+#deckCard .foot { border-top: 1px solid var(--line); padding: 8px 14px; display: flex; justify-content: center; }
+#deck .nav { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; width: 100%; max-width: 560px; margin: 10px auto 0; }
+#deck .nav button { padding: 12px 6px; }
+#deck .nav button:disabled { opacity: .35; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -112,6 +130,7 @@ dialog form { padding: 18px; display: grid; gap: 12px; }
 <header class="top">
 <h1>学びログ<small>DAILY LEARNINGS</small></h1>
 <div class="row">
+<button id="deckBtn" type="button" hidden>暗記カード</button>
 <button class="primary" id="newBtn" type="button">＋ 記録する</button>
 <button class="ghost" id="logoutBtn" type="button" title="ログアウト">ログアウト</button>
 </div>
@@ -126,6 +145,12 @@ dialog form { padding: 18px; display: grid; gap: 12px; }
 </div>
 <div id="list"></div>
 </section>
+
+<div id="deck" hidden role="dialog" aria-label="暗記カード">
+<div class="bar"><button class="ghost" id="deckClose" type="button">← 一覧へ</button><span class="count" id="deckCount"></span></div>
+<div id="deckCard"></div>
+<div class="nav"><button type="button" id="deckPrev">← 前</button><button type="button" class="primary" id="deckAll"></button><button type="button" id="deckNext">次 →</button></div>
+</div>
 
 <dialog id="editor">
 <form id="entryForm" method="dialog">
@@ -164,8 +189,11 @@ const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const row5 = (c, cls) => `<span class="row5 ${cls}" aria-hidden="true">${`<i>${c}</i>`.repeat(5)}</span>`;
 const stars = (n) => `<div class="prio"><span class="label">優先</span><div class="track" role="slider" tabindex="0" aria-label="優先順位" aria-valuemin="1" aria-valuemax="5" aria-valuenow="${n}" style="--v:${n / 5}">${row5("☆", "")}${row5("★", "fill")}</div></div>`;
 function paintStars(id, n) {
-const t = [...document.querySelectorAll(".entry")].find((c) => c.dataset.id === id)?.querySelector(".track"); if (!t) return;
+document.querySelectorAll("[data-id]").forEach((c) => {
+if (c.dataset.id !== id) return;
+const t = c.querySelector(".track"); if (!t) return;
 t.style.setProperty("--v", n / 5); t.setAttribute("aria-valuenow", n);
+});
 }
 async function setPriority(id, n) {
 const entry = entries.find((x) => x.id === id); if (!entry) return;
@@ -211,6 +239,7 @@ entries = data; render();
 }
 
 function render() {
+$("deckBtn").hidden = !entries.some((e) => e.category === "Friends Cafe");
 const cats = ["すべて", ...new Set(entries.map((e) => e.category))];
 if (!cats.includes(activeCat)) activeCat = "すべて";
 $("catChips").innerHTML = cats.map((c) => `<button type="button" class="chip" aria-pressed="${c === activeCat}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
@@ -249,7 +278,7 @@ ${items.map((e) => `
 </div>
 ${stars(e.priority ?? 5)}
 ${e.content ? `<div class="body clamp" data-toggle>${linkify(e.content)}</div>` : ""}
-<div class="meta"><span class="cat">${esc(e.category)}</span>${e.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}
+<div class="meta"><span class="date">登録日 ${e.learned_on.replaceAll("-", "/")}</span><span class="cat">${esc(e.category)}</span>${e.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}
 ${e.source_url ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener">参考リンク</a>` : ""}</div>
 <div class="actions">
 ${pendingDelete === e.id
@@ -286,34 +315,35 @@ render();
 }
 });
 
+const onBoth = (type, fn) => ["list", "deckCard"].forEach((i) => $(i).addEventListener(type, fn));
 let drag = null;
 const ratio = (ev) => { const r = drag.t.getBoundingClientRect(); return Math.min(1, Math.max(.2, (ev.clientX - r.left) / r.width)); };
-$("list").addEventListener("pointerdown", (ev) => {
+onBoth("pointerdown", (ev) => {
 const t = ev.target.closest(".track"); if (!t || drag || !ev.isPrimary || ev.button !== 0) return;
-drag = { t, id: t.closest(".entry").dataset.id, pid: ev.pointerId, x: ev.clientX, moved: false };
+drag = { t, id: t.closest("[data-id]").dataset.id, pid: ev.pointerId, x: ev.clientX, moved: false };
 t.setPointerCapture(ev.pointerId);
 });
-$("list").addEventListener("pointermove", (ev) => {
+onBoth("pointermove", (ev) => {
 if (!drag || ev.pointerId !== drag.pid) return;
 if (!drag.moved && Math.abs(ev.clientX - drag.x) < 4) return;
 drag.moved = true; drag.t.classList.add("drag");
 drag.t.style.setProperty("--v", ratio(ev));
 });
-$("list").addEventListener("pointerup", (ev) => {
+onBoth("pointerup", (ev) => {
 if (!drag || ev.pointerId !== drag.pid) return;
 const n = Math.ceil(ratio(ev) * 5 - .001), { t, id } = drag; drag = null;
 t.classList.remove("drag"); void t.offsetWidth; setPriority(id, n);
 });
-$("list").addEventListener("pointercancel", (ev) => {
+onBoth("pointercancel", (ev) => {
 if (!drag || ev.pointerId !== drag.pid) return;
 const { t, id } = drag; drag = null;
 t.classList.remove("drag"); paintStars(id, entries.find((x) => x.id === id)?.priority ?? 5);
 });
-$("list").addEventListener("keydown", (ev) => {
+onBoth("keydown", (ev) => {
 const t = ev.target.closest(".track"); if (!t) return;
 const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key]; if (!d) return;
 ev.preventDefault();
-setPriority(t.closest(".entry").dataset.id, Math.min(5, Math.max(1, Number(t.getAttribute("aria-valuenow")) + d)));
+setPriority(t.closest("[data-id]").dataset.id, Math.min(5, Math.max(1, Number(t.getAttribute("aria-valuenow")) + d)));
 });
 function openEditor(e) {
 editingId = e?.id ?? null;
@@ -349,6 +379,57 @@ const { error } = await q;
 $("saveBtn").disabled = false;
 if (error) { $("formMsg").textContent = "保存できませんでした: " + error.message; return; }
 $("editor").close(); load();
+});
+
+let deckIds = [], deckPos = 0, swipe = null, swiped = false;
+const noOf = (e) => Number(e.title.match(/No\.(\d+)/)?.[1] ?? 1e9);
+function paintDeck() {
+const e = entries.find((x) => x.id === deckIds[deckPos]); if (!e) return;
+const c = $("deckCard"); c.dataset.id = e.id;
+c.innerHTML = `<div class="top2"><h3>${esc(e.title)}</h3><span class="date">登録日 ${e.learned_on.replaceAll("-", "/")}</span></div>
+<div class="lines">${e.content.split("\n").filter((l) => l.trim()).map((l) => {
+const i = l.indexOf("："), en = i < 0 ? l : l.slice(0, i), ja = i < 0 ? "" : l.slice(i + 1);
+return `<button type="button" class="line" data-ja="${esc(ja)}"><b>${esc(en)}</b><span>タップで訳を見る</span></button>`;
+}).join("")}</div><div class="foot">${stars(e.priority ?? 5)}</div>`;
+$("deckCount").textContent = `${deckPos + 1} / ${deckIds.length}`;
+$("deckPrev").disabled = deckPos === 0; $("deckNext").disabled = deckPos === deckIds.length - 1;
+$("deckAll").textContent = "訳を全部見る";
+}
+function setLine(b, on) { b.classList.toggle("on", on); b.querySelector("span").textContent = on ? b.dataset.ja : "タップで訳を見る"; }
+function syncAll() { $("deckAll").textContent = $("deckCard").querySelector(".line:not(.on)") ? "訳を全部見る" : "訳を隠す"; }
+function move(d) { const p = deckPos + d; if (p < 0 || p >= deckIds.length) return; deckPos = p; paintDeck(); }
+function closeDeck() { $("deck").hidden = true; document.body.style.overflow = ""; render(); }
+$("deckBtn").addEventListener("click", () => {
+deckIds = entries.filter((e) => e.category === "Friends Cafe")
+.sort((a, b) => (b.priority ?? 5) - (a.priority ?? 5) || noOf(a) - noOf(b)).map((e) => e.id);
+deckPos = 0; paintDeck(); $("deck").hidden = false; document.body.style.overflow = "hidden";
+});
+$("deckClose").addEventListener("click", closeDeck);
+$("deckPrev").addEventListener("click", () => move(-1));
+$("deckNext").addEventListener("click", () => move(1));
+$("deckAll").addEventListener("click", () => {
+const on = !!$("deckCard").querySelector(".line:not(.on)");
+$("deckCard").querySelectorAll(".line").forEach((b) => setLine(b, on)); syncAll();
+});
+$("deckCard").addEventListener("click", (ev) => {
+if (swiped) { swiped = false; return; }
+const b = ev.target.closest(".line"); if (b) { setLine(b, !b.classList.contains("on")); syncAll(); }
+});
+$("deckCard").addEventListener("pointerdown", (ev) => {
+swiped = false;
+swipe = ev.isPrimary && !ev.target.closest(".track") ? { x: ev.clientX, y: ev.clientY } : null;
+});
+$("deckCard").addEventListener("pointermove", (ev) => {
+if (!swipe) return;
+const dx = ev.clientX - swipe.x, dy = ev.clientY - swipe.y;
+if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { swipe = null; swiped = true; move(dx < 0 ? 1 : -1); }
+});
+["pointerup", "pointercancel"].forEach((t) => $("deckCard").addEventListener(t, () => { swipe = null; }));
+document.addEventListener("keydown", (ev) => {
+if ($("deck").hidden || ev.target.closest(".track")) return;
+if (ev.key === "ArrowLeft") move(-1);
+if (ev.key === "ArrowRight") move(1);
+if (ev.key === "Escape") closeDeck();
 });
 
 route();
